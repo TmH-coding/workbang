@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>工邦 - 经纪人端原型</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    background: #f0f0f0;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 20px;
+    min-height: 100vh;
+  }
+
+  .phone-frame {
+    width: 375px;
+    height: 812px;
+    background: #fff;
+    border-radius: 40px;
+    overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+    position: relative;
+    border: 8px solid #1a1a1a;
+  }
+  .phone-screen {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    position: relative;
+    background: #f5f5f5;
+  }
+
+  .status-bar {
+    height: 44px;
+    background: #fff;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 20px;
+    font-size: 14px;
+    font-weight: 600;
+    position: relative;
+    z-index: 100;
+  }
+  .status-bar .time { font-weight: 700; }
+  .status-bar .icons { display: flex; gap: 4px; font-size: 12px; }
+
+  .page {
+    display: none;
+    height: calc(100% - 44px - 56px);
+    overflow-y: auto;
+    background: #f5f5f5;
+  }
+  .page.active { display: block; }
+  .page.no-tab { height: calc(100% - 44px); }
+  .page::-webkit-scrollbar { display: none; }
+  .page { -ms-overflow-style: none; scrollbar-width: none; }
+
+  .tab-bar {
+    height: 56px;
+    background: #fff;
+    display: flex;
+    border-top: 1px solid #e5e5e5;
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    z-index: 100;
+  }
+  .tab-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #999;
+    font-size: 10px;
+    gap: 2px;
+    transition: color 0.2s;
+    border: none;
+    background: none;
+  }
+  .tab-item.active { color: #1A56DB; }
+  .tab-item .tab-icon { font-size: 22px; line-height: 1; }
+
+  /* Color theme: blue for agent */
+  :root {
+    --primary: #1A56DB;
+    --primary-light: #EBF0FF;
+    --primary-gradient: linear-gradient(135deg, #1A56DB, #3B82F6);
+    --success: #059669;
+    --warning: #D97706;
+    --danger: #DC2626;
+  }
+
+  /* ============ Dashboard ============ */
+  .dash-header {
+    background: var(--primary-gradient);
+    padding: 16px 16px 60px;
+    color: #fff;
+  }
+  .dash-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .dash-greeting { font-size: 18px; font-weight: 700; }
+  .dash-date { font-size: 13px; opacity: 0.8; }
+  .dash-avatar {
+    width: 40px; height: 40px;
+    background: rgba(255,255,255,0.25);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px;
+  }
+
+  .stat-cards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    margin: -44px 12px 12px;
+    position: relative;
+    z-index: 10;
+  }
+  .stat-card {
+    background: #fff;
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .stat-card-label { font-size: 12px; color: #999; margin-bottom: 4px; }
+  .stat-card-num { font-size: 26px; font-weight: 800; }
+  .stat-card-num.blue { color: var(--primary); }
+  .stat-card-num.green { color: var(--success); }
+  .stat-card-num.orange { color: var(--warning); }
+  .stat-card-num.red { color: var(--danger); }
+  .stat-card-sub { font-size: 11px; color: #bbb; margin-top: 2px; }
+
+  .quick-actions {
+    display: flex;
+    gap: 10px;
+    padding: 0 12px;
+    margin-bottom: 16px;
+  }
+  .quick-btn {
+    flex: 1;
+    padding: 10px 8px;
+    border-radius: 10px;
+    border: none;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .quick-btn.primary { background: var(--primary); color: #fff; }
+  .quick-btn.outline { background: var(--primary-light); color: var(--primary); }
+
+  .section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 12px 16px 8px;
+  }
+  .section-title { font-size: 16px; font-weight: 700; color: #333; }
+  .section-more { font-size: 13px; color: #999; }
+
+  /* Todo items */
+  .todo-list { padding: 0 12px; }
+  .todo-item {
+    background: #fff;
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+  .todo-item:active { background: #f9f9f9; }
+  .todo-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .todo-dot.urgent { background: var(--danger); }
+  .todo-dot.normal { background: var(--warning); }
+  .todo-dot.info { background: var(--primary); }
+  .todo-content { flex: 1; }
+  .todo-title { font-size: 14px; color: #333; margin-bottom: 2px; }
+  .todo-sub { font-size: 12px; color: #999; }
+  .todo-action {
+    padding: 4px 12px;
+    background: var(--primary-light);
+    color: var(--primary);
+    border: none;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  /* Chart placeholder */
+  .chart-card {
+    background: #fff;
+    margin: 0 12px 12px;
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .chart-title { font-size: 14px; font-weight: 600; color: #333; margin-bottom: 12px; }
+  .chart-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    height: 80px;
+  }
+  .chart-bar-group {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .chart-bar {
+    width: 100%;
+    background: var(--primary);
+    border-radius: 4px 4px 0 0;
+    opacity: 0.7;
+    min-height: 8px;
+  }
+  .chart-label { font-size: 10px; color: #999; }
+
+  /* ============ Workers Page ============ */
+  .page-header {
+    background: #fff;
+    padding: 14px 16px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #222;
+    border-bottom: 1px solid #f0f0f0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .header-action {
+    font-size: 14px;
+    color: var(--primary);
+    font-weight: 600;
+    cursor: pointer;
+    background: none;
+    border: none;
+  }
+
+  .search-filter {
+    background: #fff;
+    padding: 10px 12px;
+    display: flex;
+    gap: 8px;
+  }
+  .search-input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1.5px solid #e5e5e5;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    background: #f9f9f9;
+  }
+  .search-input:focus { border-color: var(--primary); background: #fff; }
+  .filter-btn {
+    padding: 8px 12px;
+    background: var(--primary-light);
+    color: var(--primary);
+    border: none;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .filter-chips {
+    display: flex;
+    gap: 6px;
+    padding: 4px 12px 10px;
+    background: #fff;
+    overflow-x: auto;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .chip {
+    padding: 5px 12px;
+    border-radius: 16px;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+    border: 1px solid #e5e5e5;
+    color: #666;
+    background: #fff;
+  }
+  .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .worker-card {
+    background: #fff;
+    margin: 8px 12px;
+    border-radius: 10px;
+    padding: 14px;
+    display: flex;
+    gap: 12px;
+    cursor: pointer;
+  }
+  .worker-card:active { background: #f9f9f9; }
+  .worker-avatar {
+    width: 50px; height: 50px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+    flex-shrink: 0;
+    color: #fff;
+  }
+  .worker-avatar.m { background: #3B82F6; }
+  .worker-avatar.f { background: #EC4899; }
+  .worker-info { flex: 1; }
+  .worker-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 3px;
+  }
+  .worker-name { font-size: 15px; font-weight: 700; color: #222; }
+  .worker-status {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .worker-status.free { background: #ECFDF5; color: #059669; }
+  .worker-status.working { background: #EBF0FF; color: var(--primary); }
+  .worker-status.black { background: #FEF2F2; color: #DC2626; }
+  .worker-meta { font-size: 12px; color: #999; margin-bottom: 6px; }
+  .worker-skills {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .worker-skill {
+    font-size: 11px;
+    padding: 2px 8px;
+    background: #f5f5f5;
+    border-radius: 4px;
+    color: #666;
+  }
+  .worker-bottom {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 12px;
+    color: #bbb;
+  }
+  .worker-credit { display: flex; align-items: center; gap: 4px; }
+
+  /* ============ Jobs Page ============ */
+  .job-manage-card {
+    background: #fff;
+    margin: 8px 12px;
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .job-m-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 6px;
+  }
+  .job-m-title { font-size: 15px; font-weight: 700; color: #222; }
+  .job-m-status {
+    font-size: 11px;
+    padding: 2px 10px;
+    border-radius: 8px;
+    font-weight: 600;
+  }
+  .job-m-status.open { background: #ECFDF5; color: #059669; }
+  .job-m-status.full { background: #FEF2F2; color: #DC2626; }
+  .job-m-company { font-size: 13px; color: #666; margin-bottom: 8px; }
+  .job-m-meta {
+    display: flex;
+    gap: 16px;
+    font-size: 12px;
+    color: #999;
+    margin-bottom: 10px;
+  }
+  .job-m-progress { margin-bottom: 8px; }
+  .progress-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #666;
+    margin-bottom: 4px;
+  }
+  .progress-bar {
+    height: 6px;
+    background: #f0f0f0;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 3px;
+    transition: width 0.3s;
+  }
+  .progress-fill.green { background: var(--success); }
+  .progress-fill.blue { background: var(--primary); }
+  .job-m-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .job-m-btn {
+    flex: 1;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    border: none;
+  }
+  .job-m-btn.primary { background: var(--primary); color: #fff; }
+  .job-m-btn.outline { background: var(--primary-light); color: var(--primary); }
+
+  /* ============ Commission Page ============ */
+  .commission-header {
+    background: var(--primary-gradient);
+    padding: 20px 16px;
+    color: #fff;
+    text-align: center;
+  }
+  .commission-label { font-size: 13px; opacity: 0.8; margin-bottom: 4px; }
+  .commission-total { font-size: 36px; font-weight: 800; margin-bottom: 4px; }
+  .commission-sub { font-size: 12px; opacity: 0.7; }
+
+  .commission-stats {
+    display: flex;
+    background: #fff;
+    margin: -10px 12px 0;
+    border-radius: 12px;
+    padding: 14px;
+    position: relative;
+    z-index: 10;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .c-stat {
+    flex: 1;
+    text-align: center;
+  }
+  .c-stat-num { font-size: 18px; font-weight: 800; color: #333; }
+  .c-stat-label { font-size: 11px; color: #999; margin-top: 2px; }
+
+  .commission-tabs {
+    display: flex;
+    background: #fff;
+    margin: 12px 12px 0;
+    border-radius: 10px 10px 0 0;
+    overflow: hidden;
+  }
+  .c-tab {
+    flex: 1;
+    padding: 10px;
+    text-align: center;
+    font-size: 13px;
+    color: #999;
+    cursor: pointer;
+    border: none;
+    background: none;
+    position: relative;
+  }
+  .c-tab.active {
+    color: var(--primary);
+    font-weight: 600;
+  }
+  .c-tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    height: 3px;
+    background: var(--primary);
+    border-radius: 2px;
+  }
+
+  .commission-item {
+    background: #fff;
+    margin: 0 12px;
+    padding: 12px 14px;
+    border-bottom: 1px solid #f5f5f5;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .commission-item:last-of-type { border-radius: 0 0 10px 10px; margin-bottom: 8px; }
+  .c-item-left { }
+  .c-item-name { font-size: 14px; font-weight: 600; color: #222; margin-bottom: 2px; }
+  .c-item-detail { font-size: 12px; color: #999; }
+  .c-item-right { text-align: right; }
+  .c-item-amount { font-size: 16px; font-weight: 700; }
+  .c-item-amount.green { color: var(--success); }
+  .c-item-amount.orange { color: var(--warning); }
+  .c-item-status { font-size: 11px; color: #999; }
+
+  /* ============ Smart Match Page ============ */
+  .match-header {
+    background: #fff;
+    padding: 14px 16px;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .match-title { font-size: 18px; font-weight: 700; color: #222; margin-bottom: 4px; }
+  .match-desc { font-size: 13px; color: #999; }
+
+  .match-job-select {
+    background: #fff;
+    margin: 12px;
+    border-radius: 10px;
+    padding: 14px;
+    border: 2px solid var(--primary);
+  }
+  .match-job-label { font-size: 12px; color: var(--primary); font-weight: 600; margin-bottom: 6px; }
+  .match-job-name { font-size: 16px; font-weight: 700; color: #222; }
+  .match-job-info { font-size: 13px; color: #666; margin-top: 4px; }
+
+  .match-start-btn {
+    margin: 0 12px;
+    padding: 12px;
+    background: var(--primary-gradient);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    width: calc(100% - 24px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .match-result-header {
+    padding: 12px 16px;
+    font-size: 14px;
+    color: #666;
+  }
+  .match-result-header strong { color: var(--primary); }
+
+  .match-card {
+    background: #fff;
+    margin: 0 12px 8px;
+    border-radius: 10px;
+    padding: 12px 14px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .match-score {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    font-weight: 800;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .match-score.high { background: var(--success); }
+  .match-score.medium { background: var(--warning); }
+  .match-info { flex: 1; }
+  .match-name { font-size: 14px; font-weight: 600; color: #222; }
+  .match-detail { font-size: 12px; color: #999; margin-top: 2px; }
+  .match-tags { display: flex; gap: 4px; margin-top: 4px; }
+  .match-tag {
+    font-size: 10px;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: #ECFDF5;
+    color: #059669;
+  }
+  .match-tag.warn { background: #FFFBEB; color: #D97706; }
+  .match-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .match-btn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: none;
+    white-space: nowrap;
+  }
+  .match-btn.primary { background: var(--primary); color: #fff; }
+  .match-btn.ghost { background: none; color: var(--primary); }
+
+  /* ============ Worker Detail Page ============ */
+  .wd-header {
+    background: var(--primary-gradient);
+    padding: 16px;
+    color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .wd-back {
+    font-size: 20px;
+    color: #fff;
+    cursor: pointer;
+    border: none;
+    background: none;
+  }
+  .wd-avatar {
+    width: 56px; height: 56px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.25);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px;
+    font-weight: 700;
+  }
+  .wd-info { flex: 1; }
+  .wd-name { font-size: 18px; font-weight: 700; }
+  .wd-meta-line { font-size: 13px; opacity: 0.85; margin-top: 2px; }
+
+  .wd-section {
+    background: #fff;
+    margin: 8px 12px;
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .wd-section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #333;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .wd-info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    font-size: 14px;
+  }
+  .wd-info-label { color: #999; }
+  .wd-info-value { color: #333; font-weight: 500; }
+
+  .wd-history-item {
+    padding: 8px 0;
+    border-bottom: 1px solid #f5f5f5;
+  }
+  .wd-history-item:last-child { border-bottom: none; }
+  .wd-h-company { font-size: 14px; font-weight: 600; color: #222; }
+  .wd-h-detail { font-size: 12px; color: #999; margin-top: 2px; }
+
+  .wd-bottom-bar {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: #fff;
+    padding: 10px 16px;
+    display: flex;
+    gap: 10px;
+    border-top: 1px solid #eee;
+    z-index: 100;
+  }
+  .wd-btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    border: none;
+  }
+  .wd-btn.primary { background: var(--primary); color: #fff; }
+  .wd-btn.outline { background: var(--primary-light); color: var(--primary); }
+  .wd-btn.danger { background: #FEF2F2; color: #DC2626; }
+
+  /* ============ Post Job Page ============ */
+  .post-header {
+    background: #fff;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid #f0f0f0;
+  }
+  .post-back {
+    font-size: 20px;
+    color: #333;
+    cursor: pointer;
+    margin-right: 10px;
+    border: none;
+    background: none;
+  }
+  .post-title { font-size: 18px; font-weight: 700; color: #222; }
+
+  .form-section { padding: 12px 16px; }
+  .form-group { margin-bottom: 16px; }
+  .form-label {
+    font-size: 14px;
+    color: #333;
+    margin-bottom: 6px;
+    display: block;
+    font-weight: 600;
+  }
+  .form-label .required { color: #DC2626; }
+  .form-input {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #e5e5e5;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    background: #fafafa;
+    color: #333;
+  }
+  .form-input:focus { border-color: var(--primary); background: #fff; }
+  .form-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1.5px solid #e5e5e5;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    background: #fafafa;
+    color: #333;
+    resize: none;
+    height: 80px;
+  }
+  .form-row {
+    display: flex;
+    gap: 10px;
+  }
+  .form-row .form-group { flex: 1; }
+
+  .benefit-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .benefit-tag {
+    padding: 6px 14px;
+    border: 1.5px solid #e5e5e5;
+    border-radius: 20px;
+    font-size: 13px;
+    color: #666;
+    cursor: pointer;
+    background: #fff;
+  }
+  .benefit-tag.selected {
+    border-color: var(--primary);
+    background: var(--primary-light);
+    color: var(--primary);
+    font-weight: 600;
+  }
+
+  .photo-upload {
+    display: flex;
+    gap: 8px;
+  }
+  .photo-box {
+    width: 72px; height: 72px;
+    border: 2px dashed #ddd;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+    color: #ccc;
+    cursor: pointer;
+  }
+  .photo-box.filled {
+    border: none;
+    background: #e5e5e5;
+    font-size: 14px;
+    color: #999;
+  }
+
+  .submit-btn {
+    width: calc(100% - 32px);
+    margin: 0 16px 20px;
+    padding: 14px;
+    background: var(--primary-gradient);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+</style>
+</head>
+<body>
+
+<div class="phone-frame">
+  <div class="phone-screen">
+    <div class="status-bar">
+      <span class="time">9:41</span>
+      <span class="icons">📶 📡 🔋</span>
+    </div>
+
+    <!-- ===== Dashboard ===== -->
+    <div class="page active" id="page-dashboard">
+      <div class="dash-header">
+        <div class="dash-top">
+          <div>
+            <div class="dash-greeting">你好，王经纪人</div>
+            <div class="dash-date">2026年3月15日 周日</div>
+          </div>
+          <div class="dash-avatar">👤</div>
+        </div>
+      </div>
+
+      <div class="stat-cards">
+        <div class="stat-card">
+          <div class="stat-card-label">待处理</div>
+          <div class="stat-card-num red">12</div>
+          <div class="stat-card-sub">比昨日 +3</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">今日入职</div>
+          <div class="stat-card-num green">5</div>
+          <div class="stat-card-sub">目标 8 人</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">本月佣金</div>
+          <div class="stat-card-num orange">¥8,520</div>
+          <div class="stat-card-sub">已确认 ¥6,200</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-card-label">管理工人</div>
+          <div class="stat-card-num blue">326</div>
+          <div class="stat-card-sub">空闲 89 人</div>
+        </div>
+      </div>
+
+      <div class="quick-actions">
+        <button class="quick-btn primary" onclick="showPage('page-post'); hideTabs();">+ 发布岗位</button>
+        <button class="quick-btn outline" onclick="showPage('page-match'); hideTabs();">🔗 智能匹配</button>
+      </div>
+
+      <div class="section-header">
+        <span class="section-title">待办事项</span>
+        <span class="section-more">全部 ›</span>
+      </div>
+
+      <div class="todo-list">
+        <div class="todo-item">
+          <div class="todo-dot urgent"></div>
+          <div class="todo-content">
+            <div class="todo-title">张建国 报名了「电子厂普工」</div>
+            <div class="todo-sub">10分钟前 · 匹配度 92%</div>
+          </div>
+          <button class="todo-action">处理</button>
+        </div>
+        <div class="todo-item">
+          <div class="todo-dot urgent"></div>
+          <div class="todo-content">
+            <div class="todo-title">李强 明天到岗，请确认</div>
+            <div class="todo-sub">鑫达电子 · 普工</div>
+          </div>
+          <button class="todo-action">确认</button>
+        </div>
+        <div class="todo-item">
+          <div class="todo-dot normal"></div>
+          <div class="todo-content">
+            <div class="todo-title">王大力 已在岗7天，即将过稳定期</div>
+            <div class="todo-sub">顺丰物流 · 理货员</div>
+          </div>
+          <button class="todo-action">跟进</button>
+        </div>
+        <div class="todo-item">
+          <div class="todo-dot info"></div>
+          <div class="todo-content">
+            <div class="todo-title">百世物流园 新增用工需求</div>
+            <div class="todo-sub">叉车司机 x 3人</div>
+          </div>
+          <button class="todo-action">查看</button>
+        </div>
+        <div class="todo-item">
+          <div class="todo-dot normal"></div>
+          <div class="todo-content">
+            <div class="todo-title">赵明 提前离职预警</div>
+            <div class="todo-sub">连续2天未打卡</div>
+          </div>
+          <button class="todo-action">跟进</button>
+        </div>
+      </div>
+
+      <div class="section-header">
+        <span class="section-title">本周入职趋势</span>
+      </div>
+      <div class="chart-card">
+        <div class="chart-bars">
+          <div class="chart-bar-group">
+            <div class="chart-bar" style="height:40%"></div>
+            <span class="chart-label">周一</span>
+          </div>
+          <div class="chart-bar-group">
+            <div class="chart-bar" style="height:65%"></div>
+            <span class="chart-label">周二</span>
+          </div>
+          <div class="chart-bar-group">
+            <div class="chart-bar" style="height:45%"></div>
+            <span class="chart-label">周三</span>
+          </div>
+          <div class="chart-bar-group">
+            <div class="chart-bar" style="height:80%"></div>
+            <span class="chart-label">周四</span>
+          </div>
+          <div class="chart-bar-group">
+            <div class="chart-bar" style="height:55%"></div>
+            <span class="chart-label">周五</span>
+          </div>
+          <div class="chart-bar-group">
+            <div class="chart-bar" style="height:30%"></div>
+            <span class="chart-label">周六</span>
+          </div>
+          <div class="chart-bar-group">
+            <div class="chart-bar" style="height:70%; opacity:0.4;"></div>
+            <span class="chart-label">周日</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Workers Page ===== -->
+    <div class="page" id="page-workers">
+      <div class="page-header">
+        <span>工人库</span>
+        <button class="header-action">+ 录入工人</button>
+      </div>
+
+      <div class="search-filter">
+        <input class="search-input" type="text" placeholder="搜索姓名、手机号">
+        <button class="filter-btn">筛选</button>
+      </div>
+
+      <div class="filter-chips">
+        <span class="chip active">全部 326</span>
+        <span class="chip">空闲 89</span>
+        <span class="chip">在职 231</span>
+        <span class="chip">黑名单 6</span>
+      </div>
+
+      <div class="worker-card" onclick="showPage('page-worker-detail'); hideTabs();">
+        <div class="worker-avatar m">张</div>
+        <div class="worker-info">
+          <div class="worker-top">
+            <span class="worker-name">张建国</span>
+            <span class="worker-status free">空闲</span>
+          </div>
+          <div class="worker-meta">男 · 32岁 · 初中 · 深圳龙华</div>
+          <div class="worker-skills">
+            <span class="worker-skill">普工</span>
+            <span class="worker-skill">叉车</span>
+            <span class="worker-skill">流水线</span>
+          </div>
+          <div class="worker-bottom">
+            <span>期望: 6000-8000元</span>
+            <span class="worker-credit">⭐ 85分</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="worker-card">
+        <div class="worker-avatar f">刘</div>
+        <div class="worker-info">
+          <div class="worker-top">
+            <span class="worker-name">刘小花</span>
+            <span class="worker-status working">在职</span>
+          </div>
+          <div class="worker-meta">女 · 28岁 · 高中 · 深圳宝安</div>
+          <div class="worker-skills">
+            <span class="worker-skill">流水线</span>
+            <span class="worker-skill">质检</span>
+          </div>
+          <div class="worker-bottom">
+            <span>鑫达电子 · 已入职15天</span>
+            <span class="worker-credit">⭐ 92分</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="worker-card">
+        <div class="worker-avatar m">李</div>
+        <div class="worker-info">
+          <div class="worker-top">
+            <span class="worker-name">李强</span>
+            <span class="worker-status free">空闲</span>
+          </div>
+          <div class="worker-meta">男 · 45岁 · 小学 · 深圳光明</div>
+          <div class="worker-skills">
+            <span class="worker-skill">搬运</span>
+            <span class="worker-skill">保安</span>
+          </div>
+          <div class="worker-bottom">
+            <span>期望: 5000-6000元</span>
+            <span class="worker-credit">⭐ 70分</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="worker-card">
+        <div class="worker-avatar m">王</div>
+        <div class="worker-info">
+          <div class="worker-top">
+            <span class="worker-name">王大力</span>
+            <span class="worker-status working">在职</span>
+          </div>
+          <div class="worker-meta">男 · 35岁 · 初中 · 深圳坪山</div>
+          <div class="worker-skills">
+            <span class="worker-skill">叉车</span>
+            <span class="worker-skill">电焊</span>
+          </div>
+          <div class="worker-bottom">
+            <span>顺丰物流 · 已入职7天</span>
+            <span class="worker-credit">⭐ 88分</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="worker-card">
+        <div class="worker-avatar m">赵</div>
+        <div class="worker-info">
+          <div class="worker-top">
+            <span class="worker-name">赵明</span>
+            <span class="worker-status black">黑名单</span>
+          </div>
+          <div class="worker-meta">男 · 25岁 · 初中 · 深圳龙岗</div>
+          <div class="worker-skills">
+            <span class="worker-skill">普工</span>
+          </div>
+          <div class="worker-bottom">
+            <span>原因：连续3次未到岗</span>
+            <span class="worker-credit">⭐ 20分</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Worker Detail Page ===== -->
+    <div class="page no-tab" id="page-worker-detail" style="padding-bottom: 60px;">
+      <div class="wd-header">
+        <button class="wd-back" onclick="showPage('page-workers'); showTabs();">←</button>
+        <div class="wd-avatar">张</div>
+        <div class="wd-info">
+          <div class="wd-name">张建国</div>
+          <div class="wd-meta-line">男 · 32岁 · 信用分 85 · 空闲</div>
+        </div>
+      </div>
+
+      <div class="wd-section">
+        <div class="wd-section-title">📋 基本信息</div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">手机号</span>
+          <span class="wd-info-value">138****5678</span>
+        </div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">学历</span>
+          <span class="wd-info-value">初中</span>
+        </div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">身份证</span>
+          <span class="wd-info-value">已实名认证 ✓</span>
+        </div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">现住地</span>
+          <span class="wd-info-value">深圳市龙华区</span>
+        </div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">期望薪资</span>
+          <span class="wd-info-value">6000-8000元/月</span>
+        </div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">可到岗</span>
+          <span class="wd-info-value">随时</span>
+        </div>
+      </div>
+
+      <div class="wd-section">
+        <div class="wd-section-title">🏷️ 技能标签</div>
+        <div class="worker-skills" style="gap:6px;">
+          <span class="worker-skill" style="padding:5px 12px;">普工</span>
+          <span class="worker-skill" style="padding:5px 12px;">叉车（持证）</span>
+          <span class="worker-skill" style="padding:5px 12px;">流水线</span>
+          <span class="worker-skill" style="padding:5px 12px;">搬运</span>
+        </div>
+      </div>
+
+      <div class="wd-section">
+        <div class="wd-section-title">💼 工作经历</div>
+        <div class="wd-history-item">
+          <div class="wd-h-company">富士康科技集团</div>
+          <div class="wd-h-detail">流水线操作工 · 2024.03 - 2025.11 · 1年8个月</div>
+        </div>
+        <div class="wd-history-item">
+          <div class="wd-h-company">京东物流华南分拨中心</div>
+          <div class="wd-h-detail">快递分拣员 · 2025.12 - 2026.02 · 3个月</div>
+        </div>
+      </div>
+
+      <div class="wd-section">
+        <div class="wd-section-title">📊 信用记录</div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">累计入职</span>
+          <span class="wd-info-value">4次</span>
+        </div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">平均在岗</span>
+          <span class="wd-info-value">4.5个月</span>
+        </div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">准时到岗率</span>
+          <span class="wd-info-value" style="color:#059669;">100%</span>
+        </div>
+        <div class="wd-info-row">
+          <span class="wd-info-label">企业评价</span>
+          <span class="wd-info-value">⭐⭐⭐⭐ 4.2分</span>
+        </div>
+      </div>
+
+      <div class="wd-bottom-bar">
+        <button class="wd-btn outline">💬 沟通</button>
+        <button class="wd-btn primary" onclick="showPage('page-match'); hideTabs();">🔗 推荐岗位</button>
+        <button class="wd-btn danger">拉黑</button>
+      </div>
+    </div>
+
+    <!-- ===== Jobs Manage Page ===== -->
+    <div class="page" id="page-jobs">
+      <div class="page-header">
+        <span>岗位管理</span>
+        <button class="header-action" onclick="showPage('page-post'); hideTabs();">+ 发布</button>
+      </div>
+
+      <div class="filter-chips" style="background:#fff; padding: 10px 12px;">
+        <span class="chip active">全部</span>
+        <span class="chip">招聘中 5</span>
+        <span class="chip">已满 3</span>
+        <span class="chip">已关闭 2</span>
+      </div>
+
+      <div class="job-manage-card">
+        <div class="job-m-top">
+          <span class="job-m-title">电子厂普工</span>
+          <span class="job-m-status open">招聘中</span>
+        </div>
+        <div class="job-m-company">鑫达电子科技有限公司</div>
+        <div class="job-m-meta">
+          <span>💰 6000-8000</span>
+          <span>👥 招30人</span>
+          <span>📅 3天前发布</span>
+        </div>
+        <div class="job-m-progress">
+          <div class="progress-header">
+            <span>招聘进度</span>
+            <span>18/30 人</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill green" style="width: 60%"></div>
+          </div>
+        </div>
+        <div class="job-m-actions">
+          <button class="job-m-btn outline" onclick="showPage('page-match'); hideTabs();">智能匹配</button>
+          <button class="job-m-btn primary">查看报名 (6)</button>
+        </div>
+      </div>
+
+      <div class="job-manage-card">
+        <div class="job-m-top">
+          <span class="job-m-title">仓库理货员</span>
+          <span class="job-m-status open">招聘中</span>
+        </div>
+        <div class="job-m-company">顺丰速运有限公司</div>
+        <div class="job-m-meta">
+          <span>💰 5500-7000</span>
+          <span>👥 招15人</span>
+          <span>📅 1天前发布</span>
+        </div>
+        <div class="job-m-progress">
+          <div class="progress-header">
+            <span>招聘进度</span>
+            <span>5/15 人</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill blue" style="width: 33%"></div>
+          </div>
+        </div>
+        <div class="job-m-actions">
+          <button class="job-m-btn outline" onclick="showPage('page-match'); hideTabs();">智能匹配</button>
+          <button class="job-m-btn primary">查看报名 (3)</button>
+        </div>
+      </div>
+
+      <div class="job-manage-card">
+        <div class="job-m-top">
+          <span class="job-m-title">叉车司机</span>
+          <span class="job-m-status full">已满</span>
+        </div>
+        <div class="job-m-company">百世物流园</div>
+        <div class="job-m-meta">
+          <span>💰 7000-9000</span>
+          <span>👥 招3人</span>
+          <span>📅 1周前发布</span>
+        </div>
+        <div class="job-m-progress">
+          <div class="progress-header">
+            <span>招聘进度</span>
+            <span>3/3 人</span>
+          </div>
+          <div class="progress-bar">
+            <div class="progress-fill green" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="job-m-actions">
+          <button class="job-m-btn outline">再次招聘</button>
+          <button class="job-m-btn primary">查看详情</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Smart Match Page ===== -->
+    <div class="page no-tab" id="page-match">
+      <div class="match-header">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <button style="font-size:20px; border:none; background:none; cursor:pointer; color:#333;" onclick="showPage('page-dashboard'); showTabs();">←</button>
+          <div>
+            <div class="match-title">智能匹配</div>
+            <div class="match-desc">AI根据岗位要求自动推荐最合适的工人</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="match-job-select">
+        <div class="match-job-label">当前匹配岗位</div>
+        <div class="match-job-name">电子厂普工 - 鑫达电子</div>
+        <div class="match-job-info">6000-8000元 · 还需招12人 · 18-45岁 · 不限经验</div>
+      </div>
+
+      <button class="match-start-btn">🔗 开始匹配（从89名空闲工人中筛选）</button>
+
+      <div class="match-result-header">
+        匹配结果：找到 <strong>6</strong> 名高匹配度工人
+      </div>
+
+      <div class="match-card">
+        <div class="match-score high">95%</div>
+        <div class="match-info">
+          <div class="match-name">张建国 · 男 32岁</div>
+          <div class="match-detail">普工/叉车/流水线 · 期望6-8k</div>
+          <div class="match-tags">
+            <span class="match-tag">技能匹配</span>
+            <span class="match-tag">薪资匹配</span>
+            <span class="match-tag">距离3km</span>
+          </div>
+        </div>
+        <div class="match-actions">
+          <button class="match-btn primary">推送</button>
+          <button class="match-btn ghost">跳过</button>
+        </div>
+      </div>
+
+      <div class="match-card">
+        <div class="match-score high">90%</div>
+        <div class="match-info">
+          <div class="match-name">陈小明 · 男 28岁</div>
+          <div class="match-detail">普工/流水线 · 期望5-7k</div>
+          <div class="match-tags">
+            <span class="match-tag">技能匹配</span>
+            <span class="match-tag">薪资匹配</span>
+            <span class="match-tag">信用92</span>
+          </div>
+        </div>
+        <div class="match-actions">
+          <button class="match-btn primary">推送</button>
+          <button class="match-btn ghost">跳过</button>
+        </div>
+      </div>
+
+      <div class="match-card">
+        <div class="match-score high">87%</div>
+        <div class="match-info">
+          <div class="match-name">周红梅 · 女 35岁</div>
+          <div class="match-detail">流水线/质检 · 期望5-7k</div>
+          <div class="match-tags">
+            <span class="match-tag">技能匹配</span>
+            <span class="match-tag warn">距离12km</span>
+          </div>
+        </div>
+        <div class="match-actions">
+          <button class="match-btn primary">推送</button>
+          <button class="match-btn ghost">跳过</button>
+        </div>
+      </div>
+
+      <div class="match-card">
+        <div class="match-score medium">76%</div>
+        <div class="match-info">
+          <div class="match-name">吴大山 · 男 42岁</div>
+          <div class="match-detail">搬运/普工 · 期望5-6k</div>
+          <div class="match-tags">
+            <span class="match-tag">薪资匹配</span>
+            <span class="match-tag warn">年龄偏大</span>
+          </div>
+        </div>
+        <div class="match-actions">
+          <button class="match-btn primary">推送</button>
+          <button class="match-btn ghost">跳过</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Commission Page ===== -->
+    <div class="page" id="page-commission">
+      <div class="commission-header">
+        <div class="commission-label">本月佣金收入</div>
+        <div class="commission-total">¥8,520</div>
+        <div class="commission-sub">累计总收入 ¥52,340</div>
+      </div>
+
+      <div class="commission-stats">
+        <div class="c-stat">
+          <div class="c-stat-num">¥6,200</div>
+          <div class="c-stat-label">已到账</div>
+        </div>
+        <div class="c-stat">
+          <div class="c-stat-num">¥1,520</div>
+          <div class="c-stat-label">待确认</div>
+        </div>
+        <div class="c-stat">
+          <div class="c-stat-num">¥800</div>
+          <div class="c-stat-label">待结算</div>
+        </div>
+      </div>
+
+      <div class="commission-tabs">
+        <button class="c-tab active">全部</button>
+        <button class="c-tab">已到账</button>
+        <button class="c-tab">待确认</button>
+        <button class="c-tab">待结算</button>
+      </div>
+
+      <div class="commission-item">
+        <div class="c-item-left">
+          <div class="c-item-name">张建国 → 鑫达电子</div>
+          <div class="c-item-detail">电子厂普工 · 入职30天 · 稳定期已过</div>
+        </div>
+        <div class="c-item-right">
+          <div class="c-item-amount green">+¥600</div>
+          <div class="c-item-status">已到账</div>
+        </div>
+      </div>
+
+      <div class="commission-item">
+        <div class="c-item-left">
+          <div class="c-item-name">刘小花 → 鑫达电子</div>
+          <div class="c-item-detail">流水线操作 · 入职15天 · 稳定期中</div>
+        </div>
+        <div class="c-item-right">
+          <div class="c-item-amount orange">+¥400</div>
+          <div class="c-item-status">待确认</div>
+        </div>
+      </div>
+
+      <div class="commission-item">
+        <div class="c-item-left">
+          <div class="c-item-name">王大力 → 顺丰物流</div>
+          <div class="c-item-detail">理货员 · 入职7天 · 稳定期中</div>
+        </div>
+        <div class="c-item-right">
+          <div class="c-item-amount orange">+¥200</div>
+          <div class="c-item-status">阶梯1/3</div>
+        </div>
+      </div>
+
+      <div class="commission-item">
+        <div class="c-item-left">
+          <div class="c-item-name">李强 → 百世物流</div>
+          <div class="c-item-detail">叉车司机 · 入职45天 · 已稳定</div>
+        </div>
+        <div class="c-item-right">
+          <div class="c-item-amount green">+¥800</div>
+          <div class="c-item-status">已到账</div>
+        </div>
+      </div>
+
+      <div class="commission-item">
+        <div class="c-item-left">
+          <div class="c-item-name">陈小明 → 鑫达电子</div>
+          <div class="c-item-detail">普工 · 入职3天 · 稳定期中</div>
+        </div>
+        <div class="c-item-right">
+          <div class="c-item-amount orange">+¥200</div>
+          <div class="c-item-status">阶梯1/3</div>
+        </div>
+      </div>
+
+      <div class="commission-item" style="border-radius: 0 0 10px 10px; margin-bottom: 12px;">
+        <div class="c-item-left">
+          <div class="c-item-name">赵明 → 京东物流</div>
+          <div class="c-item-detail" style="color:#DC2626;">提前离职 · 佣金取消</div>
+        </div>
+        <div class="c-item-right">
+          <div class="c-item-amount" style="color:#DC2626; text-decoration: line-through;">¥600</div>
+          <div class="c-item-status">已取消</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== Post Job Page ===== -->
+    <div class="page no-tab" id="page-post">
+      <div class="post-header">
+        <button class="post-back" onclick="showPage('page-dashboard'); showTabs();">←</button>
+        <span class="post-title">发布岗位</span>
+      </div>
+
+      <div class="form-section">
+        <div class="form-group">
+          <label class="form-label"><span class="required">*</span> 岗位名称</label>
+          <input class="form-input" type="text" placeholder="例：电子厂普工、仓库理货员">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label"><span class="required">*</span> 用工企业</label>
+          <input class="form-input" type="text" placeholder="选择或输入企业名称" value="鑫达电子科技有限公司">
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label"><span class="required">*</span> 最低薪资</label>
+            <input class="form-input" type="number" placeholder="例：6000">
+          </div>
+          <div class="form-group">
+            <label class="form-label"><span class="required">*</span> 最高薪资</label>
+            <input class="form-input" type="number" placeholder="例：8000">
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label class="form-label"><span class="required">*</span> 招聘人数</label>
+            <input class="form-input" type="number" placeholder="例：30">
+          </div>
+          <div class="form-group">
+            <label class="form-label">年龄要求</label>
+            <input class="form-input" type="text" placeholder="例：18-45岁">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">工作地点</label>
+          <input class="form-input" type="text" placeholder="输入详细地址">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">岗位描述</label>
+          <textarea class="form-textarea" placeholder="描述工作内容、工作时间等"></textarea>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">福利待遇</label>
+          <div class="benefit-tags">
+            <span class="benefit-tag selected">包吃</span>
+            <span class="benefit-tag selected">包住</span>
+            <span class="benefit-tag selected">五险</span>
+            <span class="benefit-tag">一金</span>
+            <span class="benefit-tag">空调车间</span>
+            <span class="benefit-tag">班车</span>
+            <span class="benefit-tag">餐补</span>
+            <span class="benefit-tag">全勤奖</span>
+            <span class="benefit-tag">工龄奖</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">佣金规则</label>
+          <input class="form-input" type="text" placeholder="例：入职稳定30天，600元/人">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label">工作环境照片</label>
+          <div class="photo-upload">
+            <div class="photo-box filled">📷 车间</div>
+            <div class="photo-box filled">📷 宿舍</div>
+            <div class="photo-box filled">📷 食堂</div>
+            <div class="photo-box">+</div>
+          </div>
+        </div>
+      </div>
+
+      <button class="submit-btn" onclick="showPage('page-jobs'); showTabs();">发布岗位</button>
+    </div>
+
+    <!-- ===== My Page ===== -->
+    <div class="page" id="page-my">
+      <div class="dash-header" style="padding-bottom: 20px;">
+        <div class="dash-top">
+          <div>
+            <div class="dash-greeting">王经纪人</div>
+            <div class="dash-date" style="opacity:0.8;">金牌经纪人 · 累计入职 326 人</div>
+          </div>
+          <div class="dash-avatar">👤</div>
+        </div>
+      </div>
+
+      <div style="background:#fff; margin:12px; border-radius:12px; overflow:hidden;">
+        <div class="menu-item" style="display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid #f5f5f5; cursor:pointer;">
+          <span style="font-size:20px; margin-right:12px; width:28px; text-align:center;">📊</span>
+          <span style="flex:1; font-size:15px; color:#333;">数据报表</span>
+          <span style="color:#ccc; font-size:14px;">›</span>
+        </div>
+        <div class="menu-item" style="display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid #f5f5f5; cursor:pointer;">
+          <span style="font-size:20px; margin-right:12px; width:28px; text-align:center;">🏢</span>
+          <span style="flex:1; font-size:15px; color:#333;">合作企业</span>
+          <span style="color:#999; font-size:13px; margin-right:4px;">8家</span>
+          <span style="color:#ccc; font-size:14px;">›</span>
+        </div>
+        <div class="menu-item" style="display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid #f5f5f5; cursor:pointer;">
+          <span style="font-size:20px; margin-right:12px; width:28px; text-align:center;">📱</span>
+          <span style="flex:1; font-size:15px; color:#333;">推广海报</span>
+          <span style="color:#ccc; font-size:14px;">›</span>
+        </div>
+        <div class="menu-item" style="display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid #f5f5f5; cursor:pointer;">
+          <span style="font-size:20px; margin-right:12px; width:28px; text-align:center;">👥</span>
+          <span style="flex:1; font-size:15px; color:#333;">我的团队</span>
+          <span style="color:#999; font-size:13px; margin-right:4px;">3人</span>
+          <span style="color:#ccc; font-size:14px;">›</span>
+        </div>
+        <div class="menu-item" style="display:flex; align-items:center; padding:14px 16px; cursor:pointer;">
+          <span style="font-size:20px; margin-right:12px; width:28px; text-align:center;">💳</span>
+          <span style="flex:1; font-size:15px; color:#333;">提现账户</span>
+          <span style="color:#ccc; font-size:14px;">›</span>
+        </div>
+      </div>
+
+      <div style="background:#fff; margin:12px; border-radius:12px; overflow:hidden;">
+        <div class="menu-item" style="display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid #f5f5f5; cursor:pointer;">
+          <span style="font-size:20px; margin-right:12px; width:28px; text-align:center;">📋</span>
+          <span style="flex:1; font-size:15px; color:#333;">话术模板</span>
+          <span style="color:#ccc; font-size:14px;">›</span>
+        </div>
+        <div class="menu-item" style="display:flex; align-items:center; padding:14px 16px; border-bottom:1px solid #f5f5f5; cursor:pointer;">
+          <span style="font-size:20px; margin-right:12px; width:28px; text-align:center;">⚙️</span>
+          <span style="flex:1; font-size:15px; color:#333;">设置</span>
+          <span style="color:#ccc; font-size:14px;">›</span>
+        </div>
+        <div class="menu-item" style="display:flex; align-items:center; padding:14px 16px; cursor:pointer;">
+          <span style="font-size:20px; margin-right:12px; width:28px; text-align:center;">❓</span>
+          <span style="flex:1; font-size:15px; color:#333;">帮助与反馈</span>
+          <span style="color:#ccc; font-size:14px;">›</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tab Bar -->
+    <div class="tab-bar" id="tabBar">
+      <button class="tab-item active" data-page="page-dashboard" onclick="switchTab(this)">
+        <span class="tab-icon">📊</span>
+        <span class="tab-label">工作台</span>
+      </button>
+      <button class="tab-item" data-page="page-workers" onclick="switchTab(this)">
+        <span class="tab-icon">👥</span>
+        <span class="tab-label">工人库</span>
+      </button>
+      <button class="tab-item" data-page="page-jobs" onclick="switchTab(this)">
+        <span class="tab-icon">📋</span>
+        <span class="tab-label">岗位</span>
+      </button>
+      <button class="tab-item" data-page="page-commission" onclick="switchTab(this)">
+        <span class="tab-icon">💰</span>
+        <span class="tab-label">佣金</span>
+      </button>
+      <button class="tab-item" data-page="page-my" onclick="switchTab(this)">
+        <span class="tab-icon">👤</span>
+        <span class="tab-label">我的</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function showTabs() { document.getElementById('tabBar').style.display = 'flex'; }
+  function hideTabs() { document.getElementById('tabBar').style.display = 'none'; }
+
+  function switchTab(el) {
+    document.querySelectorAll('.tab-item').forEach(t => t.classList.remove('active'));
+    el.classList.add('active');
+    showPage(el.dataset.page);
+  }
+
+  // Chip toggle
+  document.querySelectorAll('.filter-chips').forEach(group => {
+    group.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        group.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+        chip.classList.add('active');
+      });
+    });
+  });
+
+  // Benefit tag toggle
+  document.querySelectorAll('.benefit-tag').forEach(tag => {
+    tag.addEventListener('click', () => tag.classList.toggle('selected'));
+  });
+
+  // Commission tab toggle
+  document.querySelectorAll('.c-tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.c-tab').forEach(t => t.classList.remove('active'));
+      tab.classList.add('active');
+    });
+  });
+</script>
+
+</body>
+</html>
